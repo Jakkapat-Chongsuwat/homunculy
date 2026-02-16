@@ -1,11 +1,10 @@
 """Chat use case - Process text chat input."""
 
 from dataclasses import dataclass
-from typing import Any
 
 from common.logger import get_logger
 from domain.entities import AgentConfiguration, AgentResponse
-from domain.interfaces import LLMPort
+from domain.interfaces import CONTEXT_THREAD_ID, ContextMap, LLMPort
 
 logger = get_logger(__name__)
 
@@ -17,7 +16,7 @@ class ChatInput:
     message: str
     config: AgentConfiguration
     thread_id: str
-    context: dict[str, Any] | None = None
+    context: ContextMap | None = None
 
 
 @dataclass
@@ -41,15 +40,15 @@ class ChatUseCase:
         response = await self._invoke_llm(input_, context)
         return self._build_output(response, input_.thread_id)
 
-    def _build_context(self, input_: ChatInput) -> dict[str, Any]:
+    def _build_context(self, input_: ChatInput) -> ContextMap:
         """Build context for LLM."""
-        base = {"thread_id": input_.thread_id}
+        base: ContextMap = {CONTEXT_THREAD_ID: input_.thread_id}
         return {**base, **(input_.context or {})}
 
     async def _invoke_llm(
         self,
         input_: ChatInput,
-        context: dict[str, Any],
+        context: ContextMap,
     ) -> AgentResponse:
         """Invoke LLM with message."""
         return await self._llm.chat(input_.config, input_.message, context)

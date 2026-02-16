@@ -1,4 +1,11 @@
-"""Legacy path for LangGraph supervisor adapter."""
+"""DEPRECATED: compatibility shim.
+
+Prefer:
+    from infrastructure.adapters.orchestration.supervisor import (
+        LangGraphSupervisorAdapter,
+        SupervisorOrchestrator,
+    )
+"""
 
 from infrastructure.adapters.orchestration.supervisor.adapter import (
     LangGraphSupervisorAdapter,

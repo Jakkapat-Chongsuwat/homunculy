@@ -1,8 +1,11 @@
-"""
-Orchestration Adapters - LangGraph implementation.
+"""Orchestration adapters (single entrypoint).
 
-This module provides the LangGraph adapter for OrchestrationPort.
-To switch to AutoGen, create autogen_adapter.py implementing the same ports.
+Story by hierarchy:
+- langgraph/: core single-agent orchestration
+- supervisor/: multi-agent routing + handoff policy + summary integration
+- swarm/: alternative orchestration runtime
+
+Consumers should import from this package root, not internal modules.
 """
 
 from infrastructure.adapters.orchestration.langgraph.adapter import LangGraphOrchestrator

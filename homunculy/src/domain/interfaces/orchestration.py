@@ -8,7 +8,8 @@ swap LangGraph for AutoGen (or any other framework) in the future.
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any
+
+from domain.interfaces.context import ContextMap, JsonObject, ObjectMap
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class OrchestrationInput:
 
     message: str
     session_id: str
-    context: dict[str, Any] = field(default_factory=dict)
+    context: ContextMap = field(default_factory=dict)
 
 
 @dataclass
@@ -36,7 +37,7 @@ class OrchestrationOutput:
 
     message: str
     tool_calls: list[dict] | None = None
-    metadata: dict[str, Any] | None = None
+    metadata: JsonObject | None = None
 
 
 class OrchestratorPort(ABC):
@@ -75,17 +76,23 @@ class SupervisorPort(ABC):
         """Register an agent with the supervisor."""
         ...
 
+    async def record_turn(self, session_id: str, user_msg: str, assistant_msg: str) -> None:
+        """Record a conversation turn in the checkpointer.
+
+        Default no-op — override when checkpointer is available.
+        """
+
 
 class CheckpointerPort(ABC):
     """State persistence for conversations."""
 
     @abstractmethod
-    async def save(self, session_id: str, state: dict[str, Any]) -> None:
+    async def save(self, session_id: str, state: ObjectMap) -> None:
         """Save session state."""
         ...
 
     @abstractmethod
-    async def load(self, session_id: str) -> dict[str, Any] | None:
+    async def load(self, session_id: str) -> ObjectMap | None:
         """Load session state."""
         ...
 

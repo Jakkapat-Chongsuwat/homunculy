@@ -12,9 +12,10 @@ Clean Architecture: Infrastructure wiring happens here, not in domain.
 from __future__ import annotations
 
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from common.logger import get_logger
+from settings.llm import llm_settings
 
 if TYPE_CHECKING:
     from domain.interfaces import (
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
         ReflexPort,
         SupervisorPort,
     )
+    from domain.interfaces.store import StorePort
 
 logger = get_logger(__name__)
 
@@ -78,7 +80,12 @@ def create_supervisor(
         register_agents: Whether to register default agents
     """
     if framework == OrchestrationFramework.LANGGRAPH:
-        return _langgraph_official_supervisor(api_key, model, register_agents)
+        return _langgraph_official_supervisor(
+            api_key,
+            model,
+            register_agents,
+            **kwargs,
+        )
     raise ValueError(f"Unknown framework: {framework}")
 
 
@@ -121,8 +128,23 @@ def _langgraph_supervisor_orchestrator(**kwargs) -> "OrchestratorPort":
     settings = get_settings()
     api_key = kwargs.get("api_key", settings.llm.api_key)
     model = kwargs.get("model", settings.llm.model)
+    checkpointer = kwargs.get("checkpointer")
+    store = cast("StorePort | None", kwargs.get("store"))
+    from infrastructure.adapters.summary import ConversationSummaryService
 
-    supervisor = LangGraphSupervisorAdapter(api_key=api_key, model=model)
+    summaries = ConversationSummaryService(
+        store=store,
+        trigger_tokens=llm_settings.summarization_trigger_tokens,
+        summary_tokens=llm_settings.summarization_summary_tokens,
+        enabled=True,
+    )
+
+    supervisor = LangGraphSupervisorAdapter(
+        api_key=api_key,
+        model=model,
+        checkpointer=checkpointer,
+        summaries=summaries,
+    )
     register_all_agents(supervisor, api_key, model)
     return SupervisorOrchestrator(supervisor)
 
@@ -131,14 +153,29 @@ def _langgraph_official_supervisor(
     api_key: str,
     model: str,
     register_agents: bool,
+    checkpointer: object | None = None,
+    store: "StorePort | None" = None,
 ) -> "SupervisorPort":
     """Create official langgraph-supervisor-py supervisor."""
     from infrastructure.adapters.orchestration import (
         LangGraphSupervisorAdapter,
         register_all_agents,
     )
+    from infrastructure.adapters.summary import ConversationSummaryService
 
-    supervisor = LangGraphSupervisorAdapter(api_key=api_key, model=model)
+    summaries = ConversationSummaryService(
+        store=store,
+        trigger_tokens=llm_settings.summarization_trigger_tokens,
+        summary_tokens=llm_settings.summarization_summary_tokens,
+        enabled=True,
+    )
+
+    supervisor = LangGraphSupervisorAdapter(
+        api_key=api_key,
+        model=model,
+        checkpointer=checkpointer,
+        summaries=summaries,
+    )
     if register_agents:
         register_all_agents(supervisor, api_key, model)
     return supervisor

@@ -1,4 +1,8 @@
-"""Legacy path for LangGraph swarm orchestrator."""
+"""DEPRECATED: compatibility shim.
+
+Prefer:
+        from infrastructure.adapters.orchestration.swarm import SwarmOrchestrator
+"""
 
 from infrastructure.adapters.orchestration.swarm.adapter import SwarmOrchestrator
 

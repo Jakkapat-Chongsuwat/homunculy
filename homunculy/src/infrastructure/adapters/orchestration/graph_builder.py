@@ -1,4 +1,8 @@
-"""Legacy path for LangGraph graph builder adapter."""
+"""DEPRECATED: compatibility shim.
+
+Prefer:
+    from infrastructure.adapters.orchestration.langgraph.graph_builder import ...
+"""
 
 from infrastructure.adapters.orchestration.langgraph.graph_builder import (
     LangGraphBuilder,

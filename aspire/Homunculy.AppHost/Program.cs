@@ -11,18 +11,17 @@ var homunculyEnv = GetHomunculyEnv(builder);
 var managementEnv = GetManagementEnv(builder);
 var chatClientEnv = GetChatClientEnv(builder, urls);
 
-var homunculyPostgres = AddHomunculyPostgres(builder, homunculySecrets.DbPassword);
-var homunculyMigrations = AddHomunculyMigrations(builder, homunculyPostgres, homunculySecrets.DbPassword);
+// Homunculy uses SQLite for checkpointer & store (no PostgreSQL)
 var homunculyApp = AddHomunculyApp(
     builder,
     homunculySecrets,
     lineSettings,
     homunculyEnv,
-    urls,
-    homunculyMigrations);
+    urls);
 
 AddChatClientWeb(builder, urls, chatClientEnv, homunculyApp);
 
+// Management still uses PostgreSQL
 var managementPostgres = AddManagementPostgres(builder, managementSecrets.DbPassword);
 var managementMigrations = AddManagementMigrations(builder, managementPostgres, managementSecrets.DbPassword);
 AddManagementApp(
@@ -49,7 +48,6 @@ static Urls GetUrls(IDistributedApplicationBuilder builder)
 
 static HomunculySecrets AddHomunculySecrets(IDistributedApplicationBuilder builder)
     => new(
-        builder.AddParameter("homunculy-db-password", secret: true),
         builder.AddParameter("openai-api-key", secret: true),
         builder.AddParameter("elevenlabs-api-key", secret: true));
 static LineSettings GetLineSettings(IDistributedApplicationBuilder builder)
@@ -59,10 +57,10 @@ static LineSettings GetLineSettings(IDistributedApplicationBuilder builder)
 
 static HomunculyEnv GetHomunculyEnv(IDistributedApplicationBuilder builder)
     => new(
-        DbHost: builder.Configuration["Homunculy:DbHost"] ?? "homunculy-postgres",
-        DbPort: builder.Configuration["Homunculy:DbPort"] ?? "5432",
-        DbName: builder.Configuration["Homunculy:DbName"] ?? "homunculy",
-        DbUser: builder.Configuration["Homunculy:DbUser"] ?? "postgres",
+        CheckpointerType: builder.Configuration["Homunculy:CheckpointerType"] ?? "sqlite",
+        CheckpointerSqlitePath: builder.Configuration["Homunculy:CheckpointerSqlitePath"] ?? "/app/data/checkpoints.db",
+        GatewayUseDualSystem: builder.Configuration["Homunculy:GatewayUseDualSystem"] ?? "false",
+        GatewayEnableReflex: builder.Configuration["Homunculy:GatewayEnableReflex"] ?? "false",
         LlmProvider: builder.Configuration["Homunculy:LlmProvider"] ?? "openai",
         LlmDefaultModel: builder.Configuration["Homunculy:LlmDefaultModel"] ?? "gpt-4o-mini",
         LlmDefaultTemperature: builder.Configuration["Homunculy:LlmDefaultTemperature"] ?? "0.7",
@@ -103,46 +101,22 @@ static ManagementSecrets AddManagementSecrets(IDistributedApplicationBuilder bui
 
 //
 
-static IResourceBuilder<PostgresServerResource> AddHomunculyPostgres(
-    IDistributedApplicationBuilder builder,
-    IResourceBuilder<ParameterResource> password)
-{
-    var postgres = builder.AddPostgres("homunculy-postgres", password: password)
-        .WithDataVolume("homunculy-postgres-data")
-        .WithPgAdmin();
-    postgres.AddDatabase("homunculy");
-    return postgres;
-}
-
-static IResourceBuilder<ContainerResource> AddHomunculyMigrations(
-    IDistributedApplicationBuilder builder,
-    IResourceBuilder<PostgresServerResource> postgres,
-    IResourceBuilder<ParameterResource> password)
-    => builder.AddContainer("homunculy-migrations", "liquibase/liquibase", "4.33.0")
-        .WithBindMount("../../homunculy-db/changelog", "/liquibase/changelog")
-        .WithEnvironment("LIQUIBASE_COMMAND_CHANGELOG_FILE", "changelog/db.changelog-master.xml")
-        .WithEnvironment("LIQUIBASE_COMMAND_URL", "jdbc:postgresql://homunculy-postgres:5432/homunculy")
-        .WithEnvironment("LIQUIBASE_COMMAND_USERNAME", "postgres")
-        .WithEnvironment("LIQUIBASE_COMMAND_PASSWORD", password)
-        .WithArgs("update")
-        .WaitFor(postgres);
-
 static IResourceBuilder<ContainerResource> AddHomunculyApp(
     IDistributedApplicationBuilder builder,
     HomunculySecrets secrets,
     LineSettings line,
     HomunculyEnv env,
-    Urls urls,
-    IResourceBuilder<ContainerResource> migrations)
+    Urls urls)
 {
     return builder.AddContainer("homunculy-app", "homunculy-app")
         .WithDockerfile("../../homunculy", "Dockerfile")
         .WithHttpEndpoint(port: 8000, targetPort: 8000, name: "health")
-        .WithEnvironment("DB_HOST", env.DbHost)
-        .WithEnvironment("DB_PORT", env.DbPort)
-        .WithEnvironment("DB_NAME", env.DbName)
-        .WithEnvironment("DB_USER", env.DbUser)
-        .WithEnvironment("DB_PASSWORD", secrets.DbPassword)
+        .WithEnvironment("CHECKPOINTER_TYPE", env.CheckpointerType)
+        .WithEnvironment("CHECKPOINTER_SQLITE_PATH", env.CheckpointerSqlitePath)
+        .WithEnvironment("GATEWAY_USE_SQLITE", "true")
+        .WithEnvironment("GATEWAY_SQLITE_FILE", "/app/data/sessions.db")
+        .WithEnvironment("GATEWAY_USE_DUAL_SYSTEM", env.GatewayUseDualSystem)
+        .WithEnvironment("GATEWAY_ENABLE_REFLEX", env.GatewayEnableReflex)
         .WithEnvironment("LLM_PROVIDER", env.LlmProvider)
         .WithEnvironment("LLM_OPENAI_API_KEY", secrets.OpenaiApiKey)
         .WithEnvironment("LLM_DEFAULT_MODEL", env.LlmDefaultModel)
@@ -163,9 +137,9 @@ static IResourceBuilder<ContainerResource> AddHomunculyApp(
         .WithEnvironment("LOGGING_LEVEL", env.LoggingLevel)
         .WithEnvironment("LOGGING_FORMAT", env.LoggingFormat)
         .WithBindMount("../../homunculy/logs", "/app/logs")
+        .WithBindMount("../../homunculy/data", "/app/data")
         .WithContainerRuntimeArgs("--add-host=host.docker.internal:host-gateway")
         .WithOtlpExporter(OtlpProtocol.HttpProtobuf)
-        .WaitFor(migrations)
         ;
 }
 
@@ -247,7 +221,6 @@ record Urls(
     string ManagementUrl);
 
 record HomunculySecrets(
-    IResourceBuilder<ParameterResource> DbPassword,
     IResourceBuilder<ParameterResource> OpenaiApiKey,
     IResourceBuilder<ParameterResource> ElevenLabsApiKey);
 
@@ -256,10 +229,10 @@ record LineSettings(
     string? ChannelSecret);
 
 record HomunculyEnv(
-    string DbHost,
-    string DbPort,
-    string DbName,
-    string DbUser,
+    string CheckpointerType,
+    string CheckpointerSqlitePath,
+    string GatewayUseDualSystem,
+    string GatewayEnableReflex,
     string LlmProvider,
     string LlmDefaultModel,
     string LlmDefaultTemperature,

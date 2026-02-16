@@ -13,7 +13,8 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+
+from domain.interfaces.context import ContextMap, JsonObject
 
 
 class ResponseType(str, Enum):
@@ -40,7 +41,7 @@ class DualSystemInput:
     text: str
     session_id: str
     audio_features: dict[str, float] | None = None
-    context: dict[str, Any] = field(default_factory=dict)
+    context: ContextMap = field(default_factory=dict)
 
 
 @dataclass
@@ -59,7 +60,7 @@ class CognitionOutput:
     text: str
     tool_calls: list[dict] | None = None
     reasoning_trace: list[str] | None = None
-    metadata: dict[str, Any] | None = None
+    metadata: JsonObject | None = None
 
 
 @dataclass
@@ -113,6 +114,13 @@ class CognitionPort(ABC):
     def stream(self, input_: DualSystemInput) -> AsyncIterator[str]:
         """Stream reasoning output."""
         ...
+
+    async def record(self, input_: DualSystemInput, reply: str) -> None:
+        """Record a conversation turn without invoking the LLM.
+
+        Used by reflex to keep checkpointed history complete.
+        Default no-op — override to persist.
+        """
 
 
 class EmotionDetectorPort(ABC):

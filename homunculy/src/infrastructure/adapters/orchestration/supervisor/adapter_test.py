@@ -83,10 +83,10 @@ class TestAdapterVisibility:
         assert result == "Real response"
 
     @pytest.mark.asyncio
-    async def test_supervisor_not_visible(
+    async def test_supervisor_visible_when_not_handoff(
         self, adapter: LangGraphSupervisorAdapter, sample_input: OrchestrationInput
     ) -> None:
-        """Supervisor messages should not be selected over agent messages."""
+        """Non-handoff supervisor messages should be selectable."""
         result = await _delegate_with_messages(
             adapter,
             [
@@ -95,7 +95,7 @@ class TestAdapterVisibility:
             ],
             sample_input,
         )
-        assert result == "Agent response"
+        assert result == "Supervisor internal"
 
     @pytest.mark.asyncio
     async def test_assistant_visible(
@@ -212,6 +212,21 @@ class TestAdapterContentSelection:
         assert result == "Hello! I'm here to help."
 
     @pytest.mark.asyncio
+    async def test_prefers_latest_non_handoff_supervisor_reply(
+        self, adapter: LangGraphSupervisorAdapter, sample_input: OrchestrationInput
+    ) -> None:
+        """Regression: do not reuse stale companion text from previous turns."""
+        result = await _delegate_with_messages(
+            adapter,
+            [
+                _make_msg("ai", "companion", "Older companion reply"),
+                _make_msg("ai", "supervisor", "Latest final reply"),
+            ],
+            sample_input,
+        )
+        assert result == "Latest final reply"
+
+    @pytest.mark.asyncio
     async def test_skips_tool_messages(
         self, adapter: LangGraphSupervisorAdapter, sample_input: OrchestrationInput
     ) -> None:
@@ -304,6 +319,29 @@ class TestAdapterEdgeCases:
             sample_input,
         )
         assert result == "Hello friend!"
+
+
+class TestSupervisorCompileConfig:
+    """Test create_supervisor compile configuration."""
+
+    def test_disables_handoff_messages_when_compiling(self) -> None:
+        """Compilation should suppress handoff chatter in history."""
+        adapter = LangGraphSupervisorAdapter(api_key="test-key", model="gpt-4o-mini")
+        adapter._agents = {"companion": MagicMock()}  # noqa: SLF001
+
+        workflow = MagicMock()
+        workflow.compile.return_value = MagicMock()
+
+        with patch(
+            "infrastructure.adapters.orchestration.supervisor.adapter.create_supervisor",
+            return_value=workflow,
+        ) as create_supervisor_mock:
+            adapter._get_or_build_supervisor()  # noqa: SLF001
+
+        kwargs = create_supervisor_mock.call_args.kwargs
+        assert kwargs["output_mode"] == "last_message"
+        assert kwargs["add_handoff_messages"] is False
+        assert kwargs["add_handoff_back_messages"] is False
 
 
 def _make_msg(role: str, name: str, content: str) -> MagicMock:

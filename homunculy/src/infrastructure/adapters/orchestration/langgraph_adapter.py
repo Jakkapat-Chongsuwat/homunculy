@@ -1,4 +1,8 @@
-"""Legacy path for LangGraph orchestration adapter."""
+"""DEPRECATED: compatibility shim.
+
+Prefer:
+        from infrastructure.adapters.orchestration.langgraph import LangGraphOrchestrator
+"""
 
 from infrastructure.adapters.orchestration.langgraph.adapter import LangGraphOrchestrator
 

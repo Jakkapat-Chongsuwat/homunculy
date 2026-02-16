@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from domain.interfaces import CONTEXT_USER_NAME, context_text
 from domain.interfaces.dual_system import (
     DualSystemInput,
     ReflexOutput,
@@ -44,14 +45,22 @@ _SIMPLE_QUESTIONS = {
 class ReflexAdapter(ReflexPort):
     """Fast response adapter - targets <300ms."""
 
-    def __init__(self, llm: "LLMPort | None" = None) -> None:
+    def __init__(
+        self,
+        llm: "LLMPort | None" = None,
+        enabled: bool = True,
+    ) -> None:
         """Initialize with optional lightweight LLM for edge cases."""
         self._llm = llm
+        self._enabled = enabled
         self._greeting_re = _compile_patterns(_GREETING_PATTERNS)
         self._ack_re = _compile_patterns(_ACKNOWLEDGMENT_PATTERNS)
 
     async def respond(self, input_: DualSystemInput) -> ReflexOutput:
         """Generate fast response."""
+        if not self._enabled:
+            return ReflexOutput(text="", is_filler=False, confidence=0.0)
+
         text = input_.text.lower().strip()
 
         # 1. Check greetings
@@ -76,6 +85,8 @@ class ReflexAdapter(ReflexPort):
 
     def can_handle(self, input_: DualSystemInput) -> bool:
         """Check if reflex can fully handle this input."""
+        if not self._enabled:
+            return False
         text = input_.text.lower().strip()
         if self._greeting_re.search(text):
             return True
@@ -91,7 +102,7 @@ def _compile_patterns(patterns: list[str]) -> re.Pattern:
 
 def _greeting_response(input_: DualSystemInput) -> ReflexOutput:
     """Generate greeting response."""
-    user_name = input_.context.get("user_name", "")
+    user_name = context_text(input_.context, CONTEXT_USER_NAME, "")
     greeting = f"Hi{', ' + user_name if user_name else ''}! How can I help you?"
     return ReflexOutput(text=greeting, confidence=1.0)
 

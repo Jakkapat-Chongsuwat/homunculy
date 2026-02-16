@@ -2,9 +2,9 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
 
 from domain.entities import Session
+from domain.interfaces.context import JsonObject
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class ChannelInbound:
     channel: str
     user_id: str
     text: str
-    metadata: dict[str, Any] = field(default_factory=dict)
+    metadata: JsonObject = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class ChannelOutbound:
     channel: str
     user_id: str
     text: str
-    metadata: dict[str, Any] = field(default_factory=dict)
+    metadata: JsonObject = field(default_factory=dict)
 
 
 class ChannelClientPort(ABC):

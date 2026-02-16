@@ -79,6 +79,34 @@ class MockDualSystem(DualSystemPort):
         pass
 
 
+class EchoDualSystem(DualSystemPort):
+    """Echo dual-system for stale-reply regression tests."""
+
+    async def process(self, input_: DualSystemInput) -> DualSystemOutput:
+        """Echo input so each turn has unique output."""
+        return DualSystemOutput(
+            text=f"ECHO::{input_.text}",
+            response_type=ResponseType.COGNITION,
+            reflex=None,
+            cognition=None,
+            emotion=EmotionalTone.NEUTRAL,
+        )
+
+    async def stream(self, input_: DualSystemInput):
+        """Stream echo response."""
+        yield DualSystemOutput(
+            text=f"ECHO::{input_.text}",
+            response_type=ResponseType.COGNITION,
+            reflex=None,
+            cognition=None,
+            emotion=EmotionalTone.NEUTRAL,
+        )
+
+    async def interrupt(self, session_id: str) -> None:
+        """No-op interrupt for mock."""
+        pass
+
+
 # =============================================================================
 # Fixtures
 # =============================================================================
@@ -384,6 +412,33 @@ class TestLineFullFlow:
                 text = msg.get("text", "").lower()
                 assert "supervisor" not in text, "Supervisor leaked"
                 assert "transferring" not in text, "Handoff leaked"
+
+    @pytest.mark.asyncio
+    async def test_reply_uses_latest_turn_not_stale_previous(
+        self,
+        app_client: AsyncClient,
+        wiremock: str,
+    ):
+        """Regression: latest user turn should produce latest reply text."""
+        from infrastructure.container import container
+
+        container.dual_system.override(providers.Object(EchoDualSystem()))
+        try:
+            await _clear_wiremock_requests(wiremock)
+
+            await _post_webhook(app_client, [_line_event("first", "token-first")])
+            await _post_webhook(app_client, [_line_event("second", "token-second")])
+
+            requests = await _get_wiremock_requests(wiremock)
+            reply_requests = [r for r in requests if "/reply" in r["request"]["url"]]
+            assert len(reply_requests) >= 2
+
+            last_body = json.loads(reply_requests[-1]["request"]["body"])
+            last_text = last_body["messages"][0]["text"]
+            assert last_text == "ECHO::second"
+        finally:
+            container.dual_system.reset_override()
+            container.dual_system.override(providers.Object(MockDualSystem()))
 
 
 # =============================================================================

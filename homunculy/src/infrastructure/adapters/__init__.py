@@ -18,6 +18,7 @@ from infrastructure.adapters.factory import (
     create_supervisor,
 )
 from infrastructure.adapters.llm import LangGraphLLMAdapter
+from infrastructure.adapters.memory import MemoryService
 from infrastructure.adapters.orchestration import (
     LangGraphOrchestrator,
     SwarmOrchestrator,
@@ -48,5 +49,6 @@ __all__ = [
     # Service adapters
     "ElevenLabsTTSAdapter",
     "LangGraphLLMAdapter",
+    "MemoryService",
     "OpenAISTTAdapter",
 ]

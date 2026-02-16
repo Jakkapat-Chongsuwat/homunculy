@@ -1,13 +1,15 @@
-"""Memory service for LangGraph Store integration.
+"""Memory service backed by LangGraph Store."""
 
-Implements get_memory and update_memory patterns from LangGraph docs.
-Handles user preferences, session context, and learning from feedback.
-"""
+from __future__ import annotations
+
+from collections.abc import Sequence
 
 from common.logger import get_logger
-from domain.interfaces.store import StorePort
+from domain.interfaces.store import StoreItem, StorePort
 
 logger = get_logger(__name__)
+
+FIELD_CONTENT = "content"
 
 
 class MemoryService:
@@ -69,15 +71,15 @@ def _store_content(
     content: str,
 ) -> None:
     """Store content in memory."""
-    value = {"content": content}
-    store.put(namespace, key, value)
+    store.put(namespace, key, {FIELD_CONTENT: content})
 
 
-def _extract_value(item) -> str:
+def _extract_value(item: StoreItem) -> str:
     """Extract content from store item."""
-    return item.value.get("content", "")
+    value = item.value.get(FIELD_CONTENT)
+    return value if isinstance(value, str) else ""
 
 
-def _extract_values(items: list) -> list[str]:
+def _extract_values(items: Sequence[StoreItem]) -> list[str]:
     """Extract content from multiple items."""
-    return [_extract_value(i) for i in items]
+    return [_extract_value(item) for item in items]

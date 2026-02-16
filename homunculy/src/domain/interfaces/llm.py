@@ -2,9 +2,9 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from typing import Any
 
 from domain.entities import AgentConfiguration, AgentResponse
+from domain.interfaces.context import ContextMap
 
 
 class LLMPort(ABC):
@@ -15,7 +15,7 @@ class LLMPort(ABC):
         self,
         config: AgentConfiguration,
         message: str,
-        context: dict[str, Any] | None = None,
+        context: ContextMap | None = None,
     ) -> AgentResponse:
         """Send one chat message."""
         ...
@@ -25,7 +25,7 @@ class LLMPort(ABC):
         self,
         config: AgentConfiguration,
         message: str,
-        context: dict[str, Any] | None = None,
+        context: ContextMap | None = None,
     ) -> AsyncIterator[str]:
         """Stream chat response chunks."""
         ...

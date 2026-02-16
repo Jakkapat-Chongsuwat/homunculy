@@ -12,7 +12,8 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+
+from domain.interfaces.context import JsonObject
 
 
 class EmotionalTone(Enum):
@@ -34,7 +35,7 @@ class CompanionContext:
     user_id: str
     channel: str = "default"
     language: str = "en"
-    metadata: dict[str, Any] = field(default_factory=dict)
+    metadata: JsonObject = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -53,9 +54,9 @@ class CompanionOutput:
 
     message: str
     tone: EmotionalTone = EmotionalTone.NEUTRAL
-    tool_results: list[dict[str, Any]] | None = None
+    tool_results: list[JsonObject] | None = None
     memories_used: list[str] | None = None
-    metadata: dict[str, Any] | None = None
+    metadata: JsonObject | None = None
 
 
 class CompanionPort(ABC):

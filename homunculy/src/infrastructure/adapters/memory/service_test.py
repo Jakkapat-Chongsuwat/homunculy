@@ -2,30 +2,32 @@
 
 import pytest
 
-from application.services import MemoryService
+from infrastructure.adapters.memory import MemoryService
 from infrastructure.adapters.store import InMemoryStoreAdapter
 
 
 @pytest.fixture
-def store():
+def store() -> InMemoryStoreAdapter:
     """Create store instance."""
     return InMemoryStoreAdapter()
 
 
 @pytest.fixture
-def service(store):
+def service(store: InMemoryStoreAdapter) -> MemoryService:
     """Create memory service."""
     return MemoryService(store)
 
 
 @pytest.fixture
-def test_namespace():
+def test_namespace() -> tuple[str, str]:
     """Test namespace."""
     return ("companion", "user_1")
 
 
 @pytest.mark.asyncio
-async def test_get_memory_returns_default(service, test_namespace):
+async def test_get_memory_returns_default(
+    service: MemoryService, test_namespace: tuple[str, str]
+) -> None:
     """Test get_memory initializes with default."""
     default_content = "Default preference text"
 
@@ -39,7 +41,9 @@ async def test_get_memory_returns_default(service, test_namespace):
 
 
 @pytest.mark.asyncio
-async def test_get_memory_returns_existing(service, test_namespace):
+async def test_get_memory_returns_existing(
+    service: MemoryService, test_namespace: tuple[str, str]
+) -> None:
     """Test get_memory returns existing value."""
     content = "Stored preference"
 
@@ -50,7 +54,9 @@ async def test_get_memory_returns_existing(service, test_namespace):
 
 
 @pytest.mark.asyncio
-async def test_update_memory_stores_content(service, test_namespace):
+async def test_update_memory_stores_content(
+    service: MemoryService, test_namespace: tuple[str, str]
+) -> None:
     """Test update_memory stores new content."""
     content = "Updated preferences"
 
@@ -61,7 +67,9 @@ async def test_update_memory_stores_content(service, test_namespace):
 
 
 @pytest.mark.asyncio
-async def test_search_memories_returns_all(service, test_namespace):
+async def test_search_memories_returns_all(
+    service: MemoryService, test_namespace: tuple[str, str]
+) -> None:
     """Test search_memories returns all items."""
     service.update_memory(test_namespace, "key1", "content1")
     service.update_memory(test_namespace, "key2", "content2")
@@ -74,7 +82,9 @@ async def test_search_memories_returns_all(service, test_namespace):
 
 
 @pytest.mark.asyncio
-async def test_search_memories_respects_limit(service, test_namespace):
+async def test_search_memories_respects_limit(
+    service: MemoryService, test_namespace: tuple[str, str]
+) -> None:
     """Test search_memories respects limit."""
     for i in range(5):
         service.update_memory(test_namespace, f"key{i}", f"c{i}")
@@ -86,16 +96,16 @@ async def test_search_memories_respects_limit(service, test_namespace):
 
 @pytest.mark.asyncio
 async def test_get_memory_without_default_returns_none(
-    service,
-    test_namespace,
-):
+    service: MemoryService,
+    test_namespace: tuple[str, str],
+) -> None:
     """Test get_memory without default returns None."""
     result = service.get_memory(test_namespace, "missing")
     assert result is None
 
 
 @pytest.mark.asyncio
-async def test_memory_isolation_across_namespaces(service):
+async def test_memory_isolation_across_namespaces(service: MemoryService) -> None:
     """Test memories are isolated across namespaces."""
     ns1 = ("companion", "user_1")
     ns2 = ("companion", "user_2")

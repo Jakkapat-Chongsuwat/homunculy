@@ -9,9 +9,17 @@ It orchestrates:
 """
 
 from dataclasses import dataclass
-from typing import Any
 
 from common.logger import get_logger
+from domain.interfaces import (
+    CONTEXT_CHANNEL,
+    CONTEXT_LANGUAGE,
+    CONTEXT_MEMORIES,
+    CONTEXT_PERSONA,
+    CONTEXT_USER_ID,
+    ContextMap,
+    JsonObject,
+)
 from domain.interfaces.companion import (
     CompanionOutput,
     EmotionalTone,
@@ -35,7 +43,7 @@ class CompanionRequest:
     user_id: str
     channel: str = "default"
     language: str = "en"
-    metadata: dict[str, Any] | None = None
+    metadata: JsonObject | None = None
 
 
 @dataclass
@@ -45,7 +53,7 @@ class CompanionResponse:
     message: str
     tone: EmotionalTone
     session_id: str
-    metadata: dict[str, Any] | None = None
+    metadata: JsonObject | None = None
 
 
 class CompanionUseCase:
@@ -75,7 +83,7 @@ class CompanionUseCase:
         await self._save_interaction(request, output)
         return self._build_response(request, output)
 
-    async def _load_persona(self, user_id: str) -> dict[str, Any]:
+    async def _load_persona(self, user_id: str) -> JsonObject:
         """Load persona for user."""
         persona = await self._persona.get_user_persona(user_id)
         return {
@@ -100,23 +108,23 @@ class CompanionUseCase:
     def _build_context(
         self,
         request: CompanionRequest,
-        persona: dict[str, Any],
+        persona: JsonObject,
         memories: list[str],
-    ) -> dict[str, Any]:
+    ) -> ContextMap:
         """Build context for orchestrator."""
         return {
-            "persona": persona,
-            "memories": memories,
-            "user_id": request.user_id,
-            "channel": request.channel,
-            "language": request.language,
+            CONTEXT_PERSONA: persona,
+            CONTEXT_MEMORIES: memories,
+            CONTEXT_USER_ID: request.user_id,
+            CONTEXT_CHANNEL: request.channel,
+            CONTEXT_LANGUAGE: request.language,
             **(request.metadata or {}),
         }
 
     async def _invoke_orchestrator(
         self,
         request: CompanionRequest,
-        context: dict[str, Any],
+        context: ContextMap,
     ) -> CompanionOutput:
         """Invoke orchestrator (supervisor)."""
         input_ = OrchestrationInput(

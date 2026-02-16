@@ -6,7 +6,8 @@ and behavioral traits. Allows for customizable AI personas.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
+
+from domain.interfaces.context import ContextView, JsonObject
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ class Persona:
     traits: list[PersonaTrait] = field(default_factory=list)
     speaking_style: str = "friendly and helpful"
     language: str = "en"
-    metadata: dict[str, Any] = field(default_factory=dict)
+    metadata: JsonObject = field(default_factory=dict)
 
 
 # Default companion personas
@@ -102,7 +103,7 @@ class PersonaPort(ABC):
     def build_system_prompt(
         self,
         persona: Persona,
-        context: dict[str, Any] | None = None,
+        context: ContextView | None = None,
     ) -> str:
         """Build system prompt from persona and context."""
         ...

@@ -2,7 +2,7 @@
 
 import pytest
 
-from application.services import MemoryService
+from infrastructure.adapters.memory import MemoryService
 from infrastructure.adapters.store import InMemoryStoreAdapter, SQLiteStoreAdapter
 
 

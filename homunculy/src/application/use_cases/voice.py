@@ -1,11 +1,10 @@
 """Voice use case - Process voice input via STT -> LLM -> TTS."""
 
 from dataclasses import dataclass
-from typing import Any
 
 from common.logger import get_logger
 from domain.entities import AgentConfiguration, AgentResponse
-from domain.interfaces import LLMPort, STTPort, TTSPort
+from domain.interfaces import CONTEXT_THREAD_ID, ContextMap, LLMPort, STTPort, TTSPort
 
 logger = get_logger(__name__)
 
@@ -18,7 +17,7 @@ class VoiceInput:
     config: AgentConfiguration
     thread_id: str
     voice_id: str
-    context: dict[str, Any] | None = None
+    context: ContextMap | None = None
 
 
 @dataclass
@@ -57,7 +56,7 @@ class VoiceUseCase:
         input_: VoiceInput,
     ) -> AgentResponse:
         """Generate LLM response."""
-        context = {"thread_id": input_.thread_id, **(input_.context or {})}
+        context: ContextMap = {CONTEXT_THREAD_ID: input_.thread_id, **(input_.context or {})}
         return await self._llm.chat(input_.config, transcript, context)
 
     async def _synthesize(self, text: str, voice_id: str) -> bytes:

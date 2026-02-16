@@ -47,9 +47,19 @@ def postgres_container() -> Generator[PostgresContainer, None, None]:
         password="test",
         dbname="homunculy_test",
     )
-    container.start()
-    yield container
-    container.stop()
+    try:
+        container.start()
+    except Exception as exc:  # pragma: no cover - environment-dependent
+        pytest.skip(f"PostgreSQL testcontainer unavailable: {exc}")
+
+    try:
+        yield container
+    finally:
+        try:
+            container.stop()
+        except Exception:
+            # Best effort cleanup; test environment may already be torn down.
+            pass
 
 
 @pytest.fixture(scope="session")

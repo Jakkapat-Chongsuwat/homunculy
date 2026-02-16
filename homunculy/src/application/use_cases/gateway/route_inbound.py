@@ -4,9 +4,14 @@ from dataclasses import dataclass
 
 from common.logger import get_logger
 from domain.interfaces import (
+    CONTEXT_CHANNEL,
+    CONTEXT_TENANT_ID,
+    CONTEXT_USER_ID,
     ChannelClientPort,
     ChannelInbound,
     ChannelOutbound,
+    ContextMap,
+    JsonObject,
     OrchestrationInput,
     OrchestratorPort,
     SessionStorePort,
@@ -24,7 +29,7 @@ class RouteInboundInput:
     channel: str
     user_id: str
     text: str
-    metadata: dict
+    metadata: JsonObject
 
 
 @dataclass(frozen=True)
@@ -65,7 +70,7 @@ class RouteInboundUseCase:
     async def _allowed_route(self, inbound: ChannelInbound) -> RouteInboundOutput:
         """Process allowed inbound messages."""
         session = self._session(inbound)
-        output = await self._respond(inbound, session.id)
+        output = await self._respond(inbound, session.thread_id)
         await self._send(inbound, output)
         self._touch(session)
         return self._result(session.id, output, True)
@@ -88,26 +93,26 @@ class RouteInboundUseCase:
         """Get or create session for inbound message."""
         return self._sessions.get_or_create(inbound)
 
-    async def _respond(self, inbound: ChannelInbound, session_id: str):
+    async def _respond(self, inbound: ChannelInbound, thread_id: str):
         """Invoke orchestrator to get response."""
-        input_ = self._orchestration_input(inbound, session_id)
+        input_ = self._orchestration_input(inbound, thread_id)
         output = await self._orchestrator.invoke(input_)
         return output.message
 
-    def _orchestration_input(self, inbound: ChannelInbound, session_id: str):
+    def _orchestration_input(self, inbound: ChannelInbound, thread_id: str):
         """Build orchestration input."""
         return OrchestrationInput(
             message=inbound.text,
-            session_id=session_id,
+            session_id=thread_id,
             context=self._context(inbound),
         )
 
-    def _context(self, inbound: ChannelInbound) -> dict:
+    def _context(self, inbound: ChannelInbound) -> ContextMap:
         """Build context for orchestration."""
         return {
-            "tenant_id": inbound.tenant_id,
-            "channel": inbound.channel,
-            "user_id": inbound.user_id,
+            CONTEXT_TENANT_ID: inbound.tenant_id,
+            CONTEXT_CHANNEL: inbound.channel,
+            CONTEXT_USER_ID: inbound.user_id,
             **(inbound.metadata or {}),
         }
 

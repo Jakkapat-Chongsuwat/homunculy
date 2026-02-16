@@ -63,8 +63,8 @@ COPY --chown=appuser:appuser ./src .
 # Copy config files
 COPY --chown=appuser:appuser ./config ./config
 
-# Create logs and nltk_data directories
-RUN mkdir -p logs /app/nltk_data && chown -R appuser:appuser logs /app/nltk_data
+# Create logs, data, and nltk_data directories
+RUN mkdir -p logs data /app/nltk_data && chown -R appuser:appuser logs data /app/nltk_data
 
 # Switch to non-root user
 USER appuser

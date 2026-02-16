@@ -29,6 +29,26 @@ from domain.interfaces.companion import (
 from domain.interfaces.companion import (
     EmotionalTone as CompanionTone,
 )
+from domain.interfaces.context import (
+    CONTEXT_CHANNEL,
+    CONTEXT_LANGUAGE,
+    CONTEXT_MEMORIES,
+    CONTEXT_PERSONA,
+    CONTEXT_TENANT_ID,
+    CONTEXT_THREAD_ID,
+    CONTEXT_USER_ID,
+    CONTEXT_USER_NAME,
+    DEFAULT_CHANNEL,
+    DEFAULT_TENANT_ID,
+    DEFAULT_THREAD_ID,
+    ContextMap,
+    ContextView,
+    JsonObject,
+    JsonValue,
+    ObjectMap,
+    context_text,
+    context_with_thread_id,
+)
 from domain.interfaces.dual_system import (
     CognitionOutput,
     CognitionPort,
@@ -83,6 +103,7 @@ from domain.interfaces.pipeline import (
 )
 from domain.interfaces.rag import RAGPort
 from domain.interfaces.stt import STTPort
+from domain.interfaces.summary import SummarizeFn, SummaryPort
 from domain.interfaces.transport import (
     AudioFrame,
     RoomConfig,
@@ -107,6 +128,24 @@ __all__ = [
     "CompanionOutput",
     "CompanionPort",
     "CompanionTone",
+    "ContextMap",
+    "ContextView",
+    "JsonObject",
+    "JsonValue",
+    "ObjectMap",
+    "CONTEXT_TENANT_ID",
+    "CONTEXT_CHANNEL",
+    "CONTEXT_USER_ID",
+    "CONTEXT_THREAD_ID",
+    "CONTEXT_USER_NAME",
+    "CONTEXT_LANGUAGE",
+    "CONTEXT_PERSONA",
+    "CONTEXT_MEMORIES",
+    "DEFAULT_TENANT_ID",
+    "DEFAULT_CHANNEL",
+    "DEFAULT_THREAD_ID",
+    "context_text",
+    "context_with_thread_id",
     # Memory (Long-term companion memory)
     "Memory",
     "MemoryPort",
@@ -151,6 +190,8 @@ __all__ = [
     "ChannelTokenProviderPort",
     "SessionStorePort",
     "TenantPolicyPort",
+    "SummarizeFn",
+    "SummaryPort",
     # Pipeline (STT/LLM/TTS abstraction)
     "PipelineConfig",
     "PipelinePort",

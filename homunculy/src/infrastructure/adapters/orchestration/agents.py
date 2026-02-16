@@ -1,4 +1,8 @@
-"""Legacy path for supervisor agent factories."""
+"""DEPRECATED: compatibility shim.
+
+Prefer:
+    from infrastructure.adapters.orchestration.supervisor.agents import ...
+"""
 
 from infrastructure.adapters.orchestration.supervisor.agents import (
     create_companion_agent,
