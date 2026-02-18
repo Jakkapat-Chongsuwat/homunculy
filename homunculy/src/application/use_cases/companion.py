@@ -19,6 +19,7 @@ from domain.interfaces import (
     CONTEXT_USER_ID,
     ContextMap,
     JsonObject,
+    JsonValue,
 )
 from domain.interfaces.companion import (
     CompanionOutput,
@@ -112,9 +113,10 @@ class CompanionUseCase:
         memories: list[str],
     ) -> ContextMap:
         """Build context for orchestrator."""
+        memory_values: list[JsonValue] = [memory for memory in memories]
         return {
             CONTEXT_PERSONA: persona,
-            CONTEXT_MEMORIES: memories,
+            CONTEXT_MEMORIES: memory_values,
             CONTEXT_USER_ID: request.user_id,
             CONTEXT_CHANNEL: request.channel,
             CONTEXT_LANGUAGE: request.language,

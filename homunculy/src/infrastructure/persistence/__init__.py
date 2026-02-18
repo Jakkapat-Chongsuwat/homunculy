@@ -6,6 +6,10 @@ from infrastructure.persistence.checkpointer import (
     memory_checkpointer,
     postgres_checkpointer,
 )
+from infrastructure.persistence.participant import (
+    InMemoryParticipantRegistry,
+    SQLiteParticipantRegistry,
+)
 from infrastructure.persistence.session import (
     RedisLiteSessionStore,
     RedisSessionStore,
@@ -18,6 +22,8 @@ __all__ = [
     "CheckpointerFactory",
     "postgres_checkpointer",
     "memory_checkpointer",
+    "InMemoryParticipantRegistry",
+    "SQLiteParticipantRegistry",
     "SessionStore",
     "RedisSessionStore",
     "RedisLiteSessionStore",

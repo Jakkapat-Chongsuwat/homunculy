@@ -11,6 +11,9 @@ import pytest
 from domain.interfaces.orchestration import OrchestrationInput
 from infrastructure.adapters.orchestration.supervisor.adapter import (
     LangGraphSupervisorAdapter,
+    _build_environment_context,
+    _input_messages,
+    _tool_config,
 )
 
 
@@ -351,3 +354,138 @@ def _make_msg(role: str, name: str, content: str) -> MagicMock:
     msg.name = name
     msg.content = content
     return msg
+
+
+# =============================================================================
+# Environment Context Injection
+# =============================================================================
+
+
+class TestEnvironmentContext:
+    """Test _build_environment_context produces correct environment blurbs."""
+
+    def test_empty_context_returns_empty(self) -> None:
+        assert _build_environment_context(None) == ""
+        assert _build_environment_context({}) == ""
+
+    def test_group_chat_detected(self) -> None:
+        ctx = {"channel": "line", "source_type": "group", "target_id": "G123"}
+        result = _build_environment_context(ctx)
+        assert "group chat" in result
+        assert "line" in result
+        assert "G123" in result
+
+    def test_direct_message_detected(self) -> None:
+        ctx = {"channel": "line", "source_type": "user"}
+        result = _build_environment_context(ctx)
+        assert "1-on-1 direct message" in result
+
+    def test_sender_name_included(self) -> None:
+        ctx = {
+            "channel": "line",
+            "source_type": "group",
+            "sender_name": "Tonkla",
+            "sender_id": "U999",
+        }
+        result = _build_environment_context(ctx)
+        assert "Tonkla" in result
+        assert "U999" in result
+
+    def test_member_ids_listed(self) -> None:
+        ctx = {
+            "channel": "line",
+            "source_type": "group",
+            "line_conversation_member_ids": ["U1", "U2", "U3"],
+        }
+        result = _build_environment_context(ctx)
+        assert "U1" in result
+        assert "3" in result
+
+    def test_named_members_preferred(self) -> None:
+        ctx = {
+            "channel": "line",
+            "source_type": "group",
+            "line_conversation_member_ids": ["U1", "U2"],
+            "line_conversation_members": [
+                {"user_id": "U1", "display_name": "Alice"},
+                {"user_id": "U2", "display_name": "Bob"},
+            ],
+        }
+        result = _build_environment_context(ctx)
+        assert "Alice" in result
+        assert "Bob" in result
+
+    def test_member_count_fallback(self) -> None:
+        ctx = {
+            "channel": "line",
+            "source_type": "group",
+            "line_conversation_member_count": 5,
+        }
+        result = _build_environment_context(ctx)
+        assert "5" in result
+
+
+class TestInputMessagesWithContext:
+    """Test _input_messages includes environment context."""
+
+    def test_no_context_no_summary(self) -> None:
+        msgs = _input_messages("hi", None)
+        assert len(msgs) == 1
+        assert msgs[0] == {"role": "user", "content": "hi"}
+
+    def test_context_prepended_as_system(self) -> None:
+        ctx = {"channel": "line", "source_type": "group", "target_id": "G1"}
+        msgs = _input_messages("hello", None, ctx)
+        assert len(msgs) == 2
+        assert msgs[0]["role"] == "system"
+        assert "group chat" in msgs[0]["content"]
+        assert msgs[1] == {"role": "user", "content": "hello"}
+
+    def test_summary_and_context(self) -> None:
+        ctx = {"channel": "line", "source_type": "group", "target_id": "G1"}
+        msgs = _input_messages("yo", "Previous summary", ctx)
+        assert len(msgs) == 3
+        assert msgs[0]["role"] == "system"  # environment
+        assert msgs[1]["role"] == "system"  # summary
+        assert "Previous summary" in msgs[1]["content"]
+        assert msgs[2] == {"role": "user", "content": "yo"}
+
+
+class TestToolConfig:
+    """Test _tool_config exposes required runtime fields to tools."""
+
+    def test_includes_thread_and_context_fields(self) -> None:
+        input_ = OrchestrationInput(
+            message="hello",
+            session_id="thread-1",
+            context={
+                "tenant_id": "t1",
+                "channel": "line",
+                "sender_id": "U1",
+                "source_type": "group",
+                "target_id": "C1",
+            },
+        )
+
+        cfg = _tool_config(input_)
+
+        assert cfg["thread_id"] == "thread-1"
+        assert cfg["tenant_id"] == "t1"
+        assert cfg["channel"] == "line"
+        assert cfg["sender_id"] == "U1"
+        assert cfg["source_type"] == "group"
+        assert cfg["target_id"] == "C1"
+        assert cfg["user_id"] == "U1"
+
+    def test_prefers_explicit_user_id(self) -> None:
+        input_ = OrchestrationInput(
+            message="hello",
+            session_id="thread-1",
+            context={
+                "user_id": "U9",
+                "sender_id": "U1",
+            },
+        )
+
+        cfg = _tool_config(input_)
+        assert cfg["user_id"] == "U9"

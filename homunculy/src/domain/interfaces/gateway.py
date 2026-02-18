@@ -73,3 +73,19 @@ class ChannelTokenProviderPort(ABC):
     def get_secret(self, tenant_id: str, channel: str, target_id: str) -> str | None:
         """Get secret for inbound channel verification."""
         ...
+
+
+class ChannelContextPort(ABC):
+    """Resolve channel-specific conversational context for inbound messages."""
+
+    @abstractmethod
+    async def enrich_inbound(
+        self,
+        tenant_id: str,
+        channel: str,
+        source_type: str,
+        target_id: str,
+        sender_id: str,
+    ) -> JsonObject:
+        """Return extra context such as sender identity and current participants."""
+        ...

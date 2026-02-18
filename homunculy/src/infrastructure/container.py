@@ -25,7 +25,10 @@ from infrastructure.adapters.factory import (
 )
 from infrastructure.adapters.gateway.factory import (
     create_channel_client,
+    create_channel_context,
     create_gateway_orchestrator,
+    create_participant_registry,
+    create_participant_sync,
     create_session_store,
     create_tenant_policy,
     create_token_provider,
@@ -94,6 +97,15 @@ class Container(containers.DeclarativeContainer):
     session_store = providers.Singleton(create_session_store)
     tenant_policy = providers.Singleton(create_tenant_policy)
     token_provider = providers.Singleton(create_token_provider)
+    participant_registry = providers.Singleton(create_participant_registry)
+    participant_sync = providers.Singleton(
+        create_participant_sync,
+        registry=participant_registry,
+    )
+    channel_context = providers.Singleton(
+        create_channel_context,
+        participant_sync=participant_sync,
+    )
     channel_client = providers.Singleton(create_channel_client)
     gateway_orchestrator = providers.Factory(
         create_gateway_orchestrator,

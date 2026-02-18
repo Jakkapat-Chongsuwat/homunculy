@@ -14,6 +14,7 @@ from langgraph.prebuilt import create_react_agent
 from pydantic import SecretStr
 
 from common.logger import get_logger
+from infrastructure.adapters.tools.line_members import refresh_group_members
 
 logger = get_logger(__name__)
 
@@ -66,7 +67,7 @@ def create_companion_agent(model: ChatOpenAI) -> Any:
     """Create companion agent for friendly conversation."""
     return create_react_agent(
         model=model,
-        tools=[get_current_time],
+        tools=[get_current_time, refresh_group_members],
         name="companion",
         prompt=_companion_prompt(),
     )
@@ -131,6 +132,11 @@ Style rules:
 - Do not mention internal agents, routing, delegation, or handoffs.
 - Do not re-introduce yourself mid-conversation.
 - Do not say "I'm back" or similar meta phrases.
+
+Group member awareness:
+- When the user asks who is in the current group/room, call `refresh_group_members` first.
+- If the user asks to recheck participants (for example `/recheck_participant`), call `refresh_group_members`.
+- Use tool output as source of truth. If refresh is partial, clearly mention it's partial.
 
 You are NOT a formal assistant. You are a FRIEND.
 Be real, be warm, be human-like."""

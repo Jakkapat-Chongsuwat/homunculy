@@ -77,10 +77,10 @@ class LangGraphSupervisorAdapter(SupervisorPort):
         """Delegate to supervisor - it handles routing."""
         supervisor = self._get_or_build_supervisor()
         summary = self._summaries.get_summary(input_.session_id, input_.context)
-        messages = _input_messages(input_.message, summary)
+        messages = _input_messages(input_.message, summary, input_.context)
         result = await supervisor.ainvoke(
             {"messages": messages},
-            {"configurable": {"thread_id": input_.session_id}},
+            {"configurable": _tool_config(input_)},
         )
         self._summaries.maybe_schedule(
             input_.session_id,
@@ -241,17 +241,131 @@ def _to_output(result: dict) -> OrchestrationOutput:
     return OrchestrationOutput(message=content)
 
 
-def _input_messages(message: str, summary: str | None) -> list[dict[str, str]]:
-    """Build invoke message list with optional rolling summary."""
-    if not summary:
-        return [{"role": "user", "content": message}]
-    return [
-        {
-            "role": "system",
-            "content": (f"Conversation continuity summary (internal context):\n{summary}"),
-        },
-        {"role": "user", "content": message},
-    ]
+def _build_environment_context(context: dict | None) -> str:
+    """Build an environment awareness blurb from context metadata.
+
+    Tells the AI *where* it is operating (group vs DM, which channel,
+    who the sender is, who else is present).  Returns an empty string
+    when there is nothing useful to inject.
+    """
+    if not context:
+        return ""
+
+    channel = context.get("channel", "")
+    source_type = context.get("source_type") or context.get("line_source_type", "")
+    sender_name = context.get("sender_name") or context.get("user_name", "")
+    sender_id = context.get("sender_id") or context.get("user_id", "")
+    target_id = context.get("target_id") or context.get("line_conversation_id", "")
+    member_count = context.get("line_conversation_member_count")
+
+    parts: list[str] = []
+
+    # Conversation type
+    if source_type == "group":
+        parts.append(
+            f"You are currently inside a **group chat** on {channel or 'a messaging platform'}."
+        )
+        if target_id:
+            parts.append(f"Group ID: {target_id}")
+    elif source_type == "room":
+        parts.append(
+            f"You are currently inside a **multi-user room** on {channel or 'a messaging platform'}."
+        )
+    else:
+        if channel:
+            parts.append(f"You are in a **1-on-1 direct message** on {channel}.")
+
+    # Sender
+    if sender_name:
+        parts.append(f"The person talking to you right now is **{sender_name}** (ID: {sender_id}).")
+    elif sender_id:
+        parts.append(f"The current sender ID is {sender_id}.")
+
+    # Participant list
+    member_ids = context.get("line_conversation_member_ids")
+    members_with_names = context.get("line_conversation_members")
+
+    if isinstance(members_with_names, list) and members_with_names:
+        # Prefer named members for richer context
+        labels = []
+        for m in members_with_names:
+            if isinstance(m, dict):
+                name = m.get("display_name", "")
+                uid = m.get("user_id", "")
+                labels.append(f"{name} ({uid})" if name else uid)
+        if labels:
+            parts.append(
+                f"Known members in this conversation ({len(labels)}): " + ", ".join(labels) + "."
+            )
+    elif isinstance(member_ids, list) and member_ids:
+        parts.append(
+            f"Known members in this conversation ({len(member_ids)}): "
+            + ", ".join(str(mid) for mid in member_ids)
+            + "."
+        )
+    elif member_count:
+        parts.append(f"There are approximately {member_count} members in this conversation.")
+
+    if not parts:
+        return ""
+
+    return "[Conversation Environment — internal context, do not repeat verbatim]\n" + "\n".join(
+        parts
+    )
+
+
+def _input_messages(
+    message: str,
+    summary: str | None,
+    context: dict | None = None,
+) -> list[dict[str, str]]:
+    """Build invoke message list with environment context and optional summary."""
+    msgs: list[dict[str, str]] = []
+
+    env = _build_environment_context(context)
+    if env:
+        msgs.append({"role": "system", "content": env})
+
+    if summary:
+        msgs.append(
+            {
+                "role": "system",
+                "content": f"Conversation continuity summary (internal context):\n{summary}",
+            }
+        )
+
+    msgs.append({"role": "user", "content": message})
+    return msgs
+
+
+def _tool_config(input_: OrchestrationInput) -> dict[str, str]:
+    """Build configurable context for tool calls.
+
+    Exposes thread + selected channel metadata so tools can operate without
+    leaking infrastructure details into prompts.
+    """
+    configurable: dict[str, str] = {"thread_id": input_.session_id}
+    context = input_.context or {}
+
+    keys = (
+        "tenant_id",
+        "channel",
+        "user_id",
+        "sender_id",
+        "source_type",
+        "target_id",
+        "line_source_type",
+        "line_conversation_id",
+    )
+    for key in keys:
+        value = context.get(key)
+        if isinstance(value, str) and value:
+            configurable[key] = value
+
+    if "user_id" not in configurable and "sender_id" in configurable:
+        configurable["user_id"] = configurable["sender_id"]
+
+    return configurable
 
 
 def _select_visible_content(messages: list[Any]) -> str:

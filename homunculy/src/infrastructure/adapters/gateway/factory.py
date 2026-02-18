@@ -1,15 +1,22 @@
 """Gateway adapter factory helpers."""
 
+from application.services.participant_sync import ParticipantSyncService
 from domain.interfaces import (
     ChannelClientPort,
+    ChannelContextPort,
     OrchestratorPort,
     SessionStorePort,
     TenantPolicyPort,
 )
-from infrastructure.adapters.channels import LineChannelClient
+from domain.interfaces.participant import ParticipantRegistryPort
+from infrastructure.adapters.channels import LineChannelClient, LineChannelContextAdapter
 from infrastructure.adapters.gateway.orchestrator import GatewayOrchestrator
 from infrastructure.adapters.gateway.policy import AllowAllTenantPolicy
 from infrastructure.adapters.gateway.token_provider import ConfigTokenProvider
+from infrastructure.persistence.participant import (
+    InMemoryParticipantRegistry,
+    SQLiteParticipantRegistry,
+)
 from infrastructure.persistence.session import (
     InMemorySessionStore,
     RedisLiteSessionStore,
@@ -21,6 +28,26 @@ from settings.config import settings
 def create_channel_client() -> ChannelClientPort:
     """Create channel client (LINE stub by default)."""
     return LineChannelClient(create_token_provider())
+
+
+def create_participant_registry() -> ParticipantRegistryPort:
+    """Create participant registry implementation."""
+    cfg = settings.gateway
+    if cfg.use_sqlite:
+        return SQLiteParticipantRegistry(cfg.sqlite_file)
+    return InMemoryParticipantRegistry()
+
+
+def create_participant_sync(registry: ParticipantRegistryPort) -> ParticipantSyncService:
+    """Create participant sync service."""
+    return ParticipantSyncService(registry)
+
+
+def create_channel_context(
+    participant_sync: ParticipantSyncService | None = None,
+) -> ChannelContextPort:
+    """Create channel context enricher with optional persistence."""
+    return LineChannelContextAdapter(create_token_provider(), participant_sync)
 
 
 def create_session_store() -> SessionStorePort:

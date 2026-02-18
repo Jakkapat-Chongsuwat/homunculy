@@ -1,4 +1,7 @@
-"""Route inbound channel messages through the orchestrator."""
+"""Route inbound channel messages through the orchestrator.
+
+Service form extracted from gateway use-case module.
+"""
 
 from dataclasses import dataclass
 
@@ -41,7 +44,7 @@ class RouteInboundOutput:
     allowed: bool
 
 
-class RouteInboundUseCase:
+class RouteInboundService:
     """Route inbound messages and deliver responses."""
 
     def __init__(
@@ -78,7 +81,11 @@ class RouteInboundUseCase:
     def _inbound(self, input_: RouteInboundInput) -> ChannelInbound:
         """Build inbound message object."""
         return ChannelInbound(
-            input_.tenant_id, input_.channel, input_.user_id, input_.text, input_.metadata
+            input_.tenant_id,
+            input_.channel,
+            input_.user_id,
+            input_.text,
+            input_.metadata,
         )
 
     def _allowed(self, inbound: ChannelInbound) -> bool:
@@ -133,5 +140,5 @@ class RouteInboundUseCase:
         self._sessions.save(session)
 
     def _result(self, session_id: str, text: str, allowed: bool) -> RouteInboundOutput:
-        """Build use-case output."""
+        """Build service output."""
         return RouteInboundOutput(session_id, text, allowed)

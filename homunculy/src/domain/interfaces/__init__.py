@@ -63,6 +63,7 @@ from domain.interfaces.dual_system import (
 )
 from domain.interfaces.gateway import (
     ChannelClientPort,
+    ChannelContextPort,
     ChannelInbound,
     ChannelOutbound,
     ChannelTokenProviderPort,
@@ -85,6 +86,7 @@ from domain.interfaces.orchestration import (
     OrchestratorPort,
     SupervisorPort,
 )
+from domain.interfaces.participant import ParticipantRegistryPort
 from domain.interfaces.persona import (
     PERSONA_JARVIS,
     PERSONA_YUI,
@@ -185,11 +187,14 @@ __all__ = [
     "TransportServicePort",
     # Gateway (channel routing)
     "ChannelClientPort",
+    "ChannelContextPort",
     "ChannelInbound",
     "ChannelOutbound",
     "ChannelTokenProviderPort",
     "SessionStorePort",
     "TenantPolicyPort",
+    # Participant registry
+    "ParticipantRegistryPort",
     "SummarizeFn",
     "SummaryPort",
     # Pipeline (STT/LLM/TTS abstraction)
