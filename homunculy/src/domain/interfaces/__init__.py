@@ -4,7 +4,7 @@ Clean Architecture: These are the contracts that domain/application layers use.
 Infrastructure adapters implement these - allowing swappable implementations.
 
 Key abstractions:
-- CompanionPort: Main AI companion (Yui/Jarvis style)
+- CompanionPort: Main AI companion
 - MemoryPort: Long-term memory for companion
 - PersonaPort: Character/personality management
 - OrchestrationPort: LangGraph → AutoGen swappable
@@ -88,8 +88,8 @@ from domain.interfaces.orchestration import (
 )
 from domain.interfaces.participant import ParticipantRegistryPort
 from domain.interfaces.persona import (
-    PERSONA_JARVIS,
-    PERSONA_YUI,
+    PERSONA_ASSISTANT,
+    PERSONA_COMPANION,
     Persona,
     PersonaPort,
     PersonaTrait,
@@ -124,7 +124,7 @@ __all__ = [
     "AgentPort",
     "AgentRouterPort",
     "AgentSessionPort",
-    # Companion (Main AI - Yui/Jarvis style)
+    # Companion (Main AI)
     "CompanionContext",
     "CompanionInput",
     "CompanionOutput",
@@ -158,8 +158,8 @@ __all__ = [
     "Persona",
     "PersonaPort",
     "PersonaTrait",
-    "PERSONA_JARVIS",
-    "PERSONA_YUI",
+    "PERSONA_ASSISTANT",
+    "PERSONA_COMPANION",
     # Dual-System (2026 Hybrid Architecture)
     "CognitionOutput",
     "CognitionPort",

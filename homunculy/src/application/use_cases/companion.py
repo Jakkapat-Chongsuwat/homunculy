@@ -1,6 +1,6 @@
 """Companion Use Case - Main AI companion entry point.
 
-This is the core use case for the "Yui/Jarvis" style companion.
+This is the core use case for the AI companion.
 It orchestrates:
 - Persona loading
 - Memory retrieval
@@ -58,7 +58,7 @@ class CompanionResponse:
 
 
 class CompanionUseCase:
-    """Main companion AI use case - like Yui or Jarvis."""
+    """Main companion AI use case."""
 
     def __init__(
         self,
