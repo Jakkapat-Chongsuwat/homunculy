@@ -1,6 +1,6 @@
 """Companion Port - Core AI companion interface.
 
-This is the main port for the "Yui/Jarvis" style companion.
+This is the main port for the AI companion.
 It abstracts the full companion experience including:
 - Personality-aware responses
 - Memory integration
